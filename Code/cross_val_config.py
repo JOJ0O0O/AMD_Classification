@@ -1,4 +1,4 @@
-n_folds = 2 #Number of folds
+n_folds = 3 #Number of folds
 
 #Choose which size the images get resized to
 image_size = (64, 64)
