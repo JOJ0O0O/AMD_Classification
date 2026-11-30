@@ -6,6 +6,7 @@ import torch.optim as optim
 from torchvision import datasets, transforms
 from CNN import CNN
 from logistic_regression import LogisticRegression
+from evaluation import save_evaluation
 from pathlib import Path
 from skorch import NeuralNetClassifier
 from skorch.callbacks import Callback
@@ -304,6 +305,12 @@ def CNN_test(model_name="cnn"):
             predicted_labels.extend(pred)
             correct += (pred == target.cpu().numpy()).sum().item()
             total += target.size(0)
+
+    #Confusion matrix plot and class-wise metrics (LaTeX table) in results/
+    #Date: 2026-11-30. Written by: Claude Opus 5.5 (Anthropic).
+    #Level: TODO - set after testing and validating it yourself.
+    output_stem = Path(__file__).resolve().parent.parent / "results" / f"Project3_{model_name}"
+    save_evaluation(actual, predicted_labels, class_names, model_name, output_stem)
 
     #Calculate and print results (gets redirected to results.txt)
     print(f"Model: {model_name}\n")
