@@ -13,11 +13,9 @@ param_grid = {
         'batch_size': [64],
         'module__hidden_features' : [128, 256]
     }
-    }
 
 #Parameter Grid configuration for the logistic regression
 logreg_param_grid = param_grid.copy()
-
 logreg_param_grid.__delitem__('module__channels')
 logreg_param_grid.__delitem__('module__kernel_size')
 logreg_param_grid['lr'] = [1e-4, 1e-3]
