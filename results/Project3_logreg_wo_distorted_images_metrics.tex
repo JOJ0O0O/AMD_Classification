@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+    \centering
+    \caption{Class-wise recall $R$, precision $P$ and $F_1$-score of the logistic regression on the test set. Uncertainties of $R$ and $P$ are binomial standard errors, the uncertainty of $F_1$ follows from Gaussian error propagation.}
+    \label{tab:metrics_logreg}
+    \begin{tabular}{lccc}
+        \hline
+        \textbf{Class} & \textbf{Recall $R$} & \textbf{Precision $P$} & \textbf{$F_1$-score} \\
+        \hline
+        amd & $0.867 \pm 0.034$ & $0.708 \pm 0.041$ & $0.780 \pm 0.029$ \\
+        cataract & $0.874 \pm 0.034$ & $0.902 \pm 0.031$ & $0.888 \pm 0.023$ \\
+        diabetes & $0.273 \pm 0.045$ & $0.659 \pm 0.074$ & $0.386 \pm 0.047$ \\
+        normal & $0.820 \pm 0.038$ & $0.590 \pm 0.042$ & $0.686 \pm 0.031$ \\
+        \hline
+        \multicolumn{4}{l}{Accuracy: $0.707 \pm 0.023$} \\
+        \hline
+    \end{tabular}
+\end{table}
