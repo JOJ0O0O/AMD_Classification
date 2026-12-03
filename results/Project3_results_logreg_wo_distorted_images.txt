@@ -1,29 +1,31 @@
 Model: logreg
 
-Best parameters: {'batch_size': 64, 'lr': 0.001, 'max_epochs': 5, 'optimizer__weight_decay': 0.0}
+Best parameters: {'batch_size': 64, 'lr': 0.0001, 'max_epochs': 10, 'optimizer__weight_decay': 0.0}
 
-test accuracy 61.35%
+test accuracy 59.73%
 
-{'Accuracy': 0.6135135135135135, 'Precision': 0.6226433086312119, 'Sensitivity_recall': 0.6055929487179488, 'F1_score': 0.5804598448715454}
+{'Accuracy': 0.5972972972972973, 'Precision': 0.6359868489719236, 'Sensitivity_recall': 0.580224358974359, 'F1_score': 0.5700220279797257}
 Per-class and averaged classification report (recall is sensitivity):
               precision    recall  f1-score   support
 
-         amd       0.56      0.46      0.51        78
-    cataract       0.61      0.98      0.75        96
-    diabetes       0.70      0.29      0.41        96
-      normal       0.62      0.69      0.65       100
+         amd       0.81      0.27      0.40        78
+    cataract       0.71      0.81      0.76        96
+    diabetes       0.46      0.48      0.47        96
+      normal       0.57      0.76      0.65       100
 
-    accuracy                           0.61       370
-   macro avg       0.62      0.61      0.58       370
-weighted avg       0.63      0.61      0.58       370
+    accuracy                           0.60       370
+   macro avg       0.64      0.58      0.57       370
+weighted avg       0.63      0.60      0.58       370
 
 Confusion Matrix (rows = actual, columns = predicted):
 Actual \ Predicted	amd	cataract	diabetes	normal
-amd	36	27	5	10
-cataract	1	94	0	1
-diabetes	16	21	28	31
-normal	11	13	7	69
+amd	21	21	22	14
+cataract	2	78	13	3
+diabetes	2	7	46	41
+normal	1	4	19	76
 Mean test accuracy from Cross validation:
-[0.5733451]
+[0.57945635 0.57811963 0.59161394 0.62205043 0.59500421 0.61799272
+ 0.53481147 0.57001243 0.58281279 0.61866565 0.61798449 0.60311323]
 Standard deviation of the test accuracy from Cross validation:
-[0.02260085]
+[0.01594284 0.03893044 0.00298065 0.01259097 0.01122042 0.01123597
+ 0.01383718 0.04839081 0.01988992 0.00650349 0.00093443 0.00446458]

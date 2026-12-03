@@ -1,0 +1,26 @@
+
+Model: cnn
+Image size: (128, 128), batch size: 64, epochs: 145
+
+Test accuracy: 77.30%
+
+{'Accuracy': 0.772972972972973, 'Precision': 0.7659755700986435, 'Sensitivity_recall': 0.7577564102564103, 'F1_score': 0.7540909532328748}
+
+Per-class classification report (recall is sensitivity):
+              precision    recall  f1-score   support
+
+         amd       0.71      0.47      0.57        78
+    cataract       0.94      0.99      0.96        96
+    diabetes       0.67      0.68      0.67        96
+      normal       0.74      0.89      0.81       100
+
+    accuracy                           0.77       370
+   macro avg       0.77      0.76      0.75       370
+weighted avg       0.77      0.77      0.76       370
+
+Confusion Matrix (rows = actual, columns = predicted):
+Actual \ Predicted	amd	cataract	diabetes	normal
+amd	37	4	27	10
+cataract	1	95	0	0
+diabetes	10	0	65	21
+normal	4	2	5	89
