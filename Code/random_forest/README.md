@@ -1,9 +1,12 @@
 Classification using a Random Forest and a single Decision Tree. The code investigates the influence of the number of trees, maximum tree depth and minimum leaf size on classification performance. Models are evaluated primarily using validation macro-F1 across four classes: AMD, cataract, diabetes and normal.
-'''text
+
+## Directory Structure
+
+```text
 RetinaRegression/
 ├── README.md
 ├── .venv/
-├── Code/                         # Named "Code " (trailing space) locally
+├── Code/
 │   ├── data_no_duplicates.py
 │   ├── data_validation.py
 │   ├── forest.py
@@ -11,14 +14,14 @@ RetinaRegression/
 │   ├── fitting.py
 │   ├── analysis.py
 │   ├── single_decision_tree.py
-│   ├── resize.py
+│   └── resize.py
 ├── Data/
 │   ├── dataset.csv
 │   └── images/
 │       ├── train/
 │       ├── valid/
-│       └── combined/             # Generated automatically
-├── results/                      # Generated automatically
+│       └── combined/
+├── results/
 │   ├── forest/
 │   │   ├── forest_grid_results.csv
 │   │   ├── forest_best_configurations.csv
@@ -32,8 +35,10 @@ RetinaRegression/
 │       └── Single_tree confusion_matrix_no_duplicates_high_res.pdf
 └── downscaled comparison/
     └── <class>_<image_name>_128x128.pdf
-'''
+```
 
+The `combined/`, `results/` and `downscaled comparison/`
+directories are generated automatically by the corresponding scripts.
 # Execution
 Run the main workflow in this order:
 python3 evaluation.py            # Train the Random Forest grid
