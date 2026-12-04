@@ -1,4 +1,5 @@
 Classification using a Random Forest and a single Decision Tree. The code investigates the influence of the number of trees, maximum tree depth and minimum leaf size on classification performance. Models are evaluated primarily using validation macro-F1 across four classes: AMD, cataract, diabetes and normal.
+'''text
 RetinaRegression/
 ├── README.md
 ├── .venv/
@@ -31,6 +32,7 @@ RetinaRegression/
 │       └── Single_tree confusion_matrix_no_duplicates_high_res.pdf
 └── downscaled comparison/
     └── <class>_<image_name>_128x128.pdf
+'''
 
 # Execution
 Run the main workflow in this order:
