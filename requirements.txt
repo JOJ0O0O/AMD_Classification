@@ -4,3 +4,5 @@ torchvision
 skorch
 scikit-learn
 tqdm
+uncertainties
+matplotlib

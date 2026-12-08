@@ -77,7 +77,7 @@ for epoch in range(1, epochs + 1):
 
     with accuracy_path.open("a", encoding="utf-8") as file:
         file.write(f"{epoch},{correct / total:.6f}\n")
-    print(f"Epoche {epoch}/{epochs} fertig", flush=True)
+    print(f"Epoch {epoch}/{epochs} completed", flush=True)
 
 model.eval()
 actual = []
@@ -124,4 +124,4 @@ with results_path.open("a", encoding="utf-8") as file, redirect_stdout(file):
         print(class_name + "\t" + "\t".join(map(str, row)))
 
 print(f"Test-Accuracy: {accuracy:.2%}")
-print(f"Vollständiger Bericht: {results_path}")
+print(f"Full report can be found at: {results_path}")
