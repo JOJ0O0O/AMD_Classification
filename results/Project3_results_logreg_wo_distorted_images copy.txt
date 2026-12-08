@@ -1,0 +1,35 @@
+Model: logreg
+
+Best parameters: {'batch_size': 64, 'lr': 0.001, 'max_epochs': 50, 'optimizer__weight_decay': 0.01}
+
+test accuracy 61.08%
+
+{'Accuracy': 0.6108108108108108, 'Precision': 0.6353305874875397, 'Sensitivity_recall': 0.6029086538461539, 'F1_score': 0.6116933162647659}
+Per-class and averaged classification report (recall is sensitivity):
+              precision    recall  f1-score   support
+
+         amd       0.62      0.45      0.52        78
+    cataract       0.87      0.74      0.80        96
+    diabetes       0.44      0.58      0.50        96
+      normal       0.61      0.64      0.62       100
+
+    accuracy                           0.61       370
+   macro avg       0.64      0.60      0.61       370
+weighted avg       0.64      0.61      0.62       370
+
+Confusion Matrix (rows = actual, columns = predicted):
+Actual \ Predicted	amd	cataract	diabetes	normal
+amd	35	8	25	10
+cataract	6	71	18	1
+diabetes	8	2	56	30
+normal	7	1	28	64
+Mean test accuracy from Cross validation:
+[0.5463263  0.56120945 0.53413579 0.62137476 0.60851681 0.61054932
+ 0.61324928 0.63218557 0.62948378 0.64435413 0.63083605 0.64502523
+ 0.61123231 0.61731065 0.57335058 0.58551732 0.63287404 0.59835515
+ 0.6166304  0.60446367 0.60714168 0.63690341 0.63284936 0.64637476]
+Standard deviation of the test accuracy from Cross validation:
+[0.01659657 0.02877702 0.0131615  0.01326665 0.00364536 0.00244121
+ 0.00431829 0.00245584 0.00651081 0.00024046 0.00651172 0.00767747
+ 0.01258366 0.00244578 0.01448725 0.01988809 0.02071188 0.03272593
+ 0.00363987 0.00176096 0.03745291 0.01985334 0.01579929 0.01173335]

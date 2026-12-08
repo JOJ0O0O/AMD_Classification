@@ -393,7 +393,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     #Creates a results text file from  the print statements in the functions
-    results_path = Path(__file__).resolve().parent.parent / f"results/Project3_results_{args.model}_wo_distorted_images.txt"
+    results_path = Path(__file__).resolve().parent.parent / f"results/Project3_results_{args.model}_wo_distorted_images_higher_learning_rate.txt"
     results_path.parent.mkdir(parents=True, exist_ok=True)
     with results_path.open("w", encoding="utf-8") as results_file:
         with redirect_stdout(results_file):
