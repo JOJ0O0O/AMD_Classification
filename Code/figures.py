@@ -93,10 +93,10 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
     accuracy_axis.legend()
 
     train_loss_line, = loss_axis.plot(
-        epochs, train_loss, marker="o", markersize=3, label="Training loss"
+        epochs, train_loss, markersize=3, label="Training loss"
     )
     test_loss_line, = loss_axis.plot(
-        epochs, test_loss, marker="o", markersize=3, label="Test loss"
+        epochs, test_loss, markersize=3, label="Test loss"
     )
     best_train_loss = int(np.argmin(train_loss))
     best_test_loss = int(np.argmin(test_loss))
