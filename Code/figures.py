@@ -52,6 +52,13 @@ def read_latest_history(path: Path) -> dict[str, list[float]]:
 
 
 def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
+    """
+    Plot the training history (loss and accuracy per epoch) and save it as PDF and PNG.
+
+    Date: 2026-12-07.
+    Written by: Chat-GPT 6.2 Luna.
+    Level: 3, the function was writtten by AI, augmented and verified by me. -JS
+    """
     epochs = np.asarray(history["Epoch"])
     train_accuracy = np.asarray(history["TrainAccuracy"]) * 100
     test_accuracy = np.asarray(history["TestAccuracy"]) * 100
@@ -61,10 +68,10 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
     figure, (accuracy_axis, loss_axis) = plt.subplots(1, 2, figsize=(13, 5))
 
     train_accuracy_line, = accuracy_axis.plot(
-        epochs, train_accuracy, marker="o", markersize=3, label="Training accuracy",color = "#1d3067"
+        epochs, train_accuracy, markersize=3, label="Training accuracy",color = "#1d3067"
     )
     test_accuracy_line, = accuracy_axis.plot(
-        epochs, test_accuracy, marker="o", markersize=3, label="Test accuracy", color =  "#83add2"
+        epochs, test_accuracy, markersize=3, label="Test accuracy", color =  "#83add2"
     )
     best_train_accuracy = int(np.argmax(train_accuracy))
     best_test_accuracy = int(np.argmax(test_accuracy))
@@ -126,7 +133,7 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
 
     figure.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(output_path, dpi=200, bbox_inches="tight")
+    figure.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(figure)
 
 
