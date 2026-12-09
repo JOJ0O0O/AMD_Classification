@@ -71,7 +71,7 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
         epochs, train_accuracy, markersize=3, label="Training accuracy",color = "#1d3067"
     )
     test_accuracy_line, = accuracy_axis.plot(
-        epochs, test_accuracy, markersize=3, label="Test accuracy", color =  "#83add2"
+        epochs, test_accuracy, markersize=3, label="Validation accuracy", color =  "#83add2"
     )
     best_train_accuracy = int(np.argmax(train_accuracy))
     best_test_accuracy = int(np.argmax(test_accuracy))
@@ -90,20 +90,20 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
         marker="*",
         s=150,
         color=test_accuracy_line.get_color(),
-        label=f"Best test accuracy (epoch {int(epochs[best_test_accuracy])})",
+        label=f"Best validation accuracy (epoch {int(epochs[best_test_accuracy])})",
         zorder=3,
     )
-    accuracy_axis.set_title("Accuracy per epoch")
-    accuracy_axis.set_xlabel("Epoch")
-    accuracy_axis.set_ylabel("Accuracy (%)")
+    accuracy_axis.set_title("Accuracy per epoch", fontsize=20)
+    accuracy_axis.set_xlabel("Epoch", fontsize=14)
+    accuracy_axis.set_ylabel("Accuracy (%)", fontsize=14)
     accuracy_axis.grid(True, alpha=0.3)
-    accuracy_axis.legend()
+    accuracy_axis.legend(fontsize=14)
 
     train_loss_line, = loss_axis.plot(
-        epochs, train_loss, markersize=3, label="Training loss"
+        epochs, train_loss, markersize=3, label="Training loss", color = "#1d3067"
     )
     test_loss_line, = loss_axis.plot(
-        epochs, test_loss, markersize=3, label="Test loss"
+        epochs, test_loss, markersize=3, label="Validation loss", color =  "#83add2"
     )
     best_train_loss = int(np.argmin(train_loss))
     best_test_loss = int(np.argmin(test_loss))
@@ -122,14 +122,14 @@ def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
         marker="*",
         s=150,
         color=test_loss_line.get_color(),
-        label=f"Best test loss (epoch {int(epochs[best_test_loss])})",
+        label=f"Best validation loss (epoch {int(epochs[best_test_loss])})",
         zorder=3,
     )
-    loss_axis.set_title("Loss per epoch")
-    loss_axis.set_xlabel("Epoch")
-    loss_axis.set_ylabel("Cross-entropy loss")
+    loss_axis.set_title("Loss per epoch", fontsize=20)
+    loss_axis.set_xlabel("Epoch", fontsize=14)
+    loss_axis.set_ylabel("Cross-entropy loss", fontsize=14)
     loss_axis.grid(True, alpha=0.3)
-    loss_axis.legend()
+    loss_axis.legend(fontsize=14)
 
     figure.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)

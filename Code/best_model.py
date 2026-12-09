@@ -2,19 +2,15 @@ import os
 
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
-import argparse
+import csv
 import random
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 import torch.optim as optim
-from torchvision import datasets, transforms
-from CNN import CNN
-from logistic_regression import LogisticRegression
-from pathlib import Path
-from skorch import NeuralNetClassifier
-from skorch.callbacks import Callback
-from sklearn.model_selection import GridSearchCV, ParameterGrid, StratifiedKFold
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -22,58 +18,55 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
 )
-import numpy as np
-import tqdm
-import sys
-from contextlib import redirect_stdout
-from main_wo_distortion import load_images
-from cross_val_config import image_size
+from sklearn.model_selection import StratifiedKFold
+from torch.utils.data import DataLoader, Subset
+from torchvision import datasets, transforms
+from tqdm import tqdm
+
+from CNN import CNN
+from cross_val_config import image_size, n_folds
 from evaluation import save_evaluation
 
-seed = 2026
-random.seed(seed)
-np.random.seed(seed)
-torch.manual_seed(seed)
-if torch.cuda.is_available():
-    torch.cuda.manual_seed_all(seed)
-torch.backends.cudnn.deterministic = True
-torch.backends.cudnn.benchmark = False
-torch.use_deterministic_algorithms(True)
 
+seed = 2026
 batch_size = 64
 epochs = 200
+learning_rate = 0.001
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-train_loader, test_loader, class_names = load_images(
-    folder="images",
-    image_size=image_size,
-    batch_size=batch_size,
-)
-
-model = CNN(
-    channels=(32, 64, 128),
-    kernel_size=3,
-    hidden_features=128,
-).to(device)
-
-criterion = nn.CrossEntropyLoss()
-optimizer = optim.Adam(
-    model.parameters(),
-    lr=0.001,
-    weight_decay=0.0,
-)
-
-results_path = Path(__file__).resolve().parent.parent / "results" / "best_model_results.txt"
-results_path.parent.mkdir(parents=True, exist_ok=True)
-checkpoint_path = results_path.parent / "best_model_best_train_loss.pt"
+project_root = Path(__file__).resolve().parent.parent
+results_path = project_root / "results" / "best_model_results.txt"
+checkpoint_path = results_path.parent / "best_model_final.pt"
+cross_validation_path = results_path.parent / "best_model_cross_validation.csv"
+confidence_path = results_path.parent / "best_model_validation_confidence.csv"
 history_start = "=== BEST_MODEL_HISTORY ==="
 history_end = "=== END_BEST_MODEL_HISTORY ==="
 
 
-def evaluate(data_loader):
+def set_seed(value):
+    random.seed(value)
+    np.random.seed(value)
+    torch.manual_seed(value)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(value)
+
+
+def make_loader(dataset, shuffle=False, loader_seed=seed):
+    generator = torch.Generator()
+    generator.manual_seed(loader_seed)
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        generator=generator,
+        num_workers=0,
+    )
+
+
+def evaluate(model, data_loader, criterion):
     total_loss = 0.0
     correct = 0
     total = 0
+    model.eval()
 
     with torch.no_grad():
         for images, labels in data_loader:
@@ -83,118 +76,281 @@ def evaluate(data_loader):
             correct += (outputs.argmax(dim=1) == labels).sum().item()
             total += labels.size(0)
 
+    if total == 0:
+        raise ValueError("Cannot evaluate an empty dataset")
     return total_loss / total, correct / total
 
 
-best_train_loss = float("inf")
-best_epoch = 0
+def train_epoch(model, data_loader, criterion, optimizer):
+    model.train()
+    for images, labels in data_loader:
+        images, labels = images.to(device), labels.to(device)
+        optimizer.zero_grad()
+        loss = criterion(model(images), labels)
+        loss.backward()
+        optimizer.step()
 
-with results_path.open("a", encoding="utf-8") as history_file:
-    history_file.write(
-        f"\n{history_start}\n"
-        f"Seed,{seed}\n"
-        f"Image size,{image_size}\n"
-        f"Batch size,{batch_size}\n"
-        f"Epochs,{epochs}\n"
-        "Epoch,TrainLoss,TrainAccuracy,TestLoss,TestAccuracy\n"
-    )
-    history_file.flush()
 
-    for epoch in range(1, epochs + 1):
-        model.train()
-        for images, labels in train_loader:
-            images, labels = images.to(device), labels.to(device)
+def run_cross_validation(training_dataset, targets, progress):
+    splitter = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
+    fold_results = []
 
-            optimizer.zero_grad()
-            loss = criterion(model(images), labels)
-            loss.backward()
-            optimizer.step()
+    for fold, (train_indices, test_indices) in enumerate(
+        splitter.split(np.zeros(len(targets)), targets), start=1
+    ):
+        progress.set_description(f"Cross-validation fold {fold}/{n_folds}")
+        set_seed(seed + fold)
+        train_loader = make_loader(
+            Subset(training_dataset, train_indices), shuffle=True, loader_seed=seed + fold
+        )
+        train_eval_loader = make_loader(Subset(training_dataset, train_indices))
+        test_loader = make_loader(Subset(training_dataset, test_indices))
+        model = CNN(
+            channels=(32, 64, 128),
+            kernel_size=3,
+            hidden_features=128,
+        ).to(device)
+        criterion = nn.CrossEntropyLoss()
+        optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=0.0)
 
-        model.eval()
-        train_loss, train_accuracy = evaluate(train_loader)
-        test_loss, test_accuracy = evaluate(test_loader)
-
-        if train_loss < best_train_loss:
-            best_train_loss = train_loss
-            best_epoch = epoch
-            torch.save(
+        for epoch in range(1, epochs + 1):
+            train_epoch(model, train_loader, criterion, optimizer)
+            train_loss, train_accuracy = evaluate(model, train_eval_loader, criterion)
+            test_loss, test_accuracy = evaluate(model, test_loader, criterion)
+            fold_results.append(
                 {
-                    name: tensor.detach().cpu()
-                    for name, tensor in model.state_dict().items()
-                },
-                checkpoint_path,
+                    "Fold": fold,
+                    "Epoch": epoch,
+                    "TrainLoss": train_loss,
+                    "TrainAccuracy": train_accuracy,
+                    "TrainError": 1.0 - train_accuracy,
+                    "TestLoss": test_loss,
+                    "TestAccuracy": test_accuracy,
+                    "TestError": 1.0 - test_accuracy,
+                }
+            )
+            progress.update(1)
+            progress.set_postfix(
+                phase="CV",
+                epoch=f"{epoch}/{epochs}",
+                train_error=f"{1.0 - train_accuracy:.2%}",
+                test_error=f"{1.0 - test_accuracy:.2%}",
             )
 
-        epoch_line = (
-            f"Epoch {epoch}/{epochs} | "
-            f"Train loss: {train_loss:.4f}, Train accuracy: {train_accuracy:.2%} | "
-            f"Test loss: {test_loss:.4f}, Test accuracy: {test_accuracy:.2%}"
+    with cross_validation_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fold_results[0].keys())
+        writer.writeheader()
+        writer.writerows(fold_results)
+
+    mean_test_accuracy = np.asarray(
+        [
+            np.mean(
+                [
+                    result["TestAccuracy"]
+                    for result in fold_results
+                    if result["Epoch"] == epoch
+                ]
+            )
+            for epoch in range(1, epochs + 1)
+        ]
+    )
+    best_epoch = int(np.argmax(mean_test_accuracy)) + 1
+    return fold_results, mean_test_accuracy, best_epoch
+
+
+def main():
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.use_deterministic_algorithms(True)
+
+    transform = transforms.Compose(
+        [
+            transforms.Resize(max(image_size)),
+            transforms.CenterCrop(image_size),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                (0.485, 0.456, 0.406),
+                (0.229, 0.224, 0.225),
+            ),
+        ]
+    )
+    training_dataset = datasets.ImageFolder(
+        project_root / "images" / "train", transform=transform
+    )
+    validation_dataset = datasets.ImageFolder(
+        project_root / "images" / "valid", transform=transform
+    )
+    if training_dataset.classes != validation_dataset.classes:
+        raise ValueError("Training and validation folders must contain the same classes")
+
+    targets = np.asarray(training_dataset.targets)
+    with tqdm(
+        total=n_folds * epochs + epochs,
+        desc="Overall training progress",
+        unit="epoch",
+    ) as progress:
+        fold_results, mean_test_accuracy, best_epoch = run_cross_validation(
+            training_dataset, targets, progress
         )
-        if best_epoch == epoch:
-            epoch_line += " | saved best training-loss model"
-        print(epoch_line, flush=True)
+        best_mean_accuracy = float(mean_test_accuracy[best_epoch - 1])
+        best_mean_train_loss = float(
+            np.mean(
+                [
+                    result["TrainLoss"]
+                    for result in fold_results
+                    if result["Epoch"] == best_epoch
+                ]
+            )
+        )
+        best_mean_train_accuracy = float(
+            np.mean(
+                [
+                    result["TrainAccuracy"]
+                    for result in fold_results
+                    if result["Epoch"] == best_epoch
+                ]
+            )
+        )
+        best_mean_test_loss = float(
+            np.mean(
+                [
+                    result["TestLoss"]
+                    for result in fold_results
+                    if result["Epoch"] == best_epoch
+                ]
+            )
+        )
+
+        progress.total = progress.n + best_epoch
+        progress.set_description("Final full-data training")
+        progress.refresh()
+
+        set_seed(seed + n_folds + 1)
+        model = CNN(
+            channels=(32, 64, 128),
+            kernel_size=3,
+            hidden_features=128,
+        ).to(device)
+        criterion = nn.CrossEntropyLoss()
+        optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=0.0)
+        full_train_loader = make_loader(training_dataset, shuffle=True, loader_seed=seed)
+        for epoch in range(1, best_epoch + 1):
+            train_epoch(model, full_train_loader, criterion, optimizer)
+            progress.update(1)
+            progress.set_postfix(phase="final", epoch=f"{epoch}/{best_epoch}")
+
+        torch.save(
+            {name: tensor.detach().cpu() for name, tensor in model.state_dict().items()},
+            checkpoint_path,
+        )
+
+    validation_loader = make_loader(validation_dataset)
+    actual = []
+    predicted = []
+    confidences = []
+    model.eval()
+    with torch.no_grad():
+        for images, labels in validation_loader:
+            logits = model(images.to(device))
+            probabilities = torch.softmax(logits, dim=1)
+            confidence, predictions = probabilities.max(dim=1)
+            actual.extend(labels.tolist())
+            predicted.extend(predictions.cpu().tolist())
+            confidences.extend(confidence.cpu().tolist())
+
+    class_ids = list(range(len(training_dataset.classes)))
+    accuracy = accuracy_score(actual, predicted)
+    metrics = {
+        "Accuracy": accuracy,
+        "Precision": precision_score(actual, predicted, average="macro", zero_division=0),
+        "Sensitivity_recall": recall_score(
+            actual, predicted, average="macro", zero_division=0
+        ),
+        "F1_score": f1_score(actual, predicted, average="macro", zero_division=0),
+    }
+    report = classification_report(
+        actual,
+        predicted,
+        labels=class_ids,
+        target_names=training_dataset.classes,
+        zero_division=0,
+    )
+    matrix = save_evaluation(
+        actual,
+        predicted,
+        training_dataset.classes,
+        "cnn",
+        results_path.parent / "best_model",
+    )
+
+    with confidence_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Image", "Actual", "Predicted", "MaxSoftmaxConfidence"])
+        writer.writerows(
+            (
+                Path(path).name,
+                training_dataset.classes[actual_label],
+                training_dataset.classes[predicted_label],
+                confidence,
+            )
+            for (path, _), actual_label, predicted_label, confidence in zip(
+                validation_dataset.samples, actual, predicted, confidences
+            )
+        )
+
+    with results_path.open("a", encoding="utf-8") as history_file:
         history_file.write(
-            f"{epoch},{train_loss:.17g},{train_accuracy:.17g},"
-            f"{test_loss:.17g},{test_accuracy:.17g}\n"
+            f"\n{history_start}\n"
+            f"Seed,{seed}\n"
+            f"Image size,{image_size}\n"
+            f"Batch size,{batch_size}\n"
+            f"Epochs,{epochs}\n"
+            "Epoch,TrainLoss,TrainAccuracy,TestLoss,TestAccuracy\n"
         )
-        history_file.flush()
+        for epoch in range(1, epochs + 1):
+            epoch_results = [
+                result for result in fold_results if result["Epoch"] == epoch
+            ]
+            history_file.write(
+                f"{epoch},"
+                f"{np.mean([result['TrainLoss'] for result in epoch_results]):.17g},"
+                f"{np.mean([result['TrainAccuracy'] for result in epoch_results]):.17g},"
+                f"{np.mean([result['TestLoss'] for result in epoch_results]):.17g},"
+                f"{mean_test_accuracy[epoch - 1]:.17g}\n"
+            )
+        history_file.write(f"{history_end}\n")
 
-    history_file.write(f"{history_end}\n")
+    with results_path.open("a", encoding="utf-8") as file, redirect_stdout(file):
+        print("\n=== FINAL RESULTS FROM FULL-TRAINING-DATA MODEL ===")
+        print(f"Seed: {seed}")
+        print(f"Selected epoch by mean {n_folds}-fold test accuracy: {best_epoch}")
+        print(f"Mean fold training loss at selected epoch: {best_mean_train_loss:.8f}")
+        print(f"Mean fold training accuracy at selected epoch: {best_mean_train_accuracy:.2%}")
+        print(f"Mean fold test loss at selected epoch: {best_mean_test_loss:.8f}")
+        print(f"Mean fold test accuracy at selected epoch: {best_mean_accuracy:.2%}")
+        print(f"Cross-validation details: {cross_validation_path}")
+        print(f"Checkpoint: {checkpoint_path}")
+        print(f"Image size: {image_size}, batch size: {batch_size}")
+        print(f"\nValidation accuracy: {accuracy:.2%}\n")
+        print(metrics)
+        print(f"\nMean validation max-softmax confidence: {np.mean(confidences):.2%}")
+        print(f"Median validation max-softmax confidence: {np.median(confidences):.2%}")
+        print(f"Validation max-softmax confidence std: {np.std(confidences):.2%}")
+        print(f"Per-image confidence values: {confidence_path}")
+        print("\nPer-class classification report (recall is sensitivity):")
+        print(report)
+        print("Confusion Matrix (rows = actual, columns = predicted):")
+        print("Actual \\ Predicted\t" + "\t".join(training_dataset.classes))
+        for class_name, row in zip(training_dataset.classes, matrix):
+            print(class_name + "\t" + "\t".join(map(str, row)))
 
-model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-model.eval()
-best_test_loss, _ = evaluate(test_loader)
-actual = []
-predicted = []
+    print(f"Validation accuracy: {accuracy:.2%}")
+    print(f"Mean max-softmax confidence: {np.mean(confidences):.2%}")
+    print(f"Full report: {results_path}")
 
-with torch.no_grad():
-    for images, labels in test_loader:
-        predictions = model(images.to(device)).argmax(dim=1)
-        actual.extend(labels.tolist())
-        predicted.extend(predictions.cpu().tolist())
 
-class_ids = list(range(len(class_names)))
-accuracy = accuracy_score(actual, predicted)
-
-metrics = {
-    "Accuracy": accuracy,
-    "Precision": precision_score(actual, predicted, average="macro", zero_division=0),
-    "Sensitivity_recall": recall_score(actual, predicted, average="macro", zero_division=0),
-    "F1_score": f1_score(actual, predicted, average="macro", zero_division=0),
-}
-
-report = classification_report(
-    actual,
-    predicted,
-    labels=class_ids,
-    target_names=class_names,
-    zero_division=0,
-)
-matrix = save_evaluation(
-    actual,
-    predicted,
-    class_names,
-    "cnn",
-    results_path.parent / "best_model",
-)
-
-with results_path.open("a", encoding="utf-8") as file, redirect_stdout(file):
-    print("\n=== FINAL RESULTS FROM BEST TRAINING-LOSS CHECKPOINT ===")
-    print(f"Seed: {seed}")
-    print(f"Best epoch by training loss: {best_epoch}")
-    print(f"Best training loss: {best_train_loss:.8f}")
-    print(f"Checkpoint: {checkpoint_path}")
-    print(f"Image size: {image_size}, batch size: {batch_size}, epochs: {epochs}")
-    print(f"\nTest loss: {best_test_loss:.8f}")
-    print(f"Test accuracy: {accuracy:.2%}\n")
-    print(metrics)
-    print("\nPer-class classification report (recall is sensitivity):")
-    print(report)
-    print("Confusion Matrix (rows = actual, columns = predicted):")
-    print("Actual \\ Predicted\t" + "\t".join(class_names))
-    for class_name, row in zip(class_names, matrix):
-        print(class_name + "\t" + "\t".join(map(str, row)))
-
-print(f"Test-Accuracy from best checkpoint: {accuracy:.2%}")
-print(f"Best checkpoint saved at: {checkpoint_path}")
-print(f"Vollständiger Bericht: {results_path}")
+if __name__ == "__main__":
+    main()
