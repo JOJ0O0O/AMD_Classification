@@ -20,12 +20,13 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold
 from torch.utils.data import DataLoader, Subset
-from torchvision import datasets, transforms
+from torchvision import datasets
 from tqdm import tqdm
 
 from CNN import CNN
 from cross_val_config import image_size, n_folds
 from evaluation import save_evaluation
+from main_wo_distortion import load_images
 
 #Set constant seed for reproducitbility
 seed = 2026
@@ -55,24 +56,6 @@ def set_seed(value):
     torch.manual_seed(value)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(value)
-
-
-def make_loader(dataset, shuffle=False, loader_seed=seed):
-    """
-    Create loaders for the given dataset with specified batch size and shuffle option.
-    This function was partly written by AI based on code by me.
-    This therefore corresponds to useage level 2 
-    2026-12-09 -JS
-    """
-    generator = torch.Generator()
-    generator.manual_seed(loader_seed)
-    return DataLoader(
-        dataset,
-        batch_size=batch_size,
-        shuffle=shuffle,
-        generator=generator,
-        num_workers=0,
-    )
 
 
 def evaluate(model, data_loader, criterion):
@@ -131,11 +114,23 @@ def run_cross_validation(training_dataset, targets, progress):
     ):
         progress.set_description(f"Cross-validation fold {fold}/{n_folds}")
         set_seed(seed + fold)
-        train_loader = make_loader(
-            Subset(training_dataset, train_indices), shuffle=True, loader_seed=seed + fold
+        fold_train_dataset = Subset(training_dataset, train_indices.tolist())
+        fold_test_dataset = Subset(training_dataset, test_indices.tolist())
+        generator = torch.Generator()
+        generator.manual_seed(seed + fold)
+        train_loader = DataLoader(
+            fold_train_dataset,
+            batch_size=batch_size,
+            shuffle=True,
+            generator=generator,
+            num_workers=0,
         )
-        train_eval_loader = make_loader(Subset(training_dataset, train_indices))
-        test_loader = make_loader(Subset(training_dataset, test_indices))
+        train_eval_loader = DataLoader(
+            fold_train_dataset, batch_size=batch_size, shuffle=False, num_workers=0
+        )
+        test_loader = DataLoader(
+            fold_test_dataset, batch_size=batch_size, shuffle=False, num_workers=0
+        )
         model = CNN(
             channels=(32, 64, 128),
             kernel_size=3,
@@ -203,36 +198,27 @@ def main():
     torch.backends.cudnn.benchmark = False
     torch.use_deterministic_algorithms(True)
 
-    transform = transforms.Compose(
-        [
-            transforms.Resize(max(image_size)),
-            transforms.CenterCrop(image_size),
-            transforms.ToTensor(),
-            transforms.Normalize(
-                (0.485, 0.456, 0.406),
-                (0.229, 0.224, 0.225),
-            ),
-        ]
+    train_loader, validation_loader, class_names = load_images(
+        folder=project_root / "images" / "combined",
+        batch_size=batch_size,
+        image_size=image_size,
+        num_workers=0,
     )
-    combined_dataset = datasets.ImageFolder(
-        project_root / "images" / "combined", transform=transform
-    )
-    if not combined_dataset.samples:
-        raise ValueError(f"No images found in {combined_dataset.root}")
+    training_dataset = train_loader.dataset
+    validation_dataset = validation_loader.dataset
+    if not isinstance(training_dataset, Subset) or not isinstance(
+        training_dataset.dataset, datasets.ImageFolder
+    ):
+        raise TypeError("load_images must return a subset of an ImageFolder dataset")
+    combined_dataset = training_dataset.dataset
+    if (
+        not isinstance(validation_dataset, Subset)
+        or validation_dataset.dataset is not combined_dataset
+    ):
+        raise TypeError("Training and validation data must share the combined dataset")
 
-    all_targets = np.asarray(combined_dataset.targets)
-    class_counts = np.bincount(all_targets, minlength=len(combined_dataset.classes))
-    if np.any(class_counts < 5):
-        raise ValueError("Each class must contain at least five images to split")
-
-    split = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
-    train_indices, validation_indices = next(
-        split.split(np.zeros(len(all_targets)), all_targets)
-    )
-    training_dataset = Subset(combined_dataset, train_indices.tolist())
-    validation_dataset = Subset(combined_dataset, validation_indices.tolist())
-    training_targets = all_targets[train_indices]
-    class_names = combined_dataset.classes
+    training_indices = np.asarray(training_dataset.indices)
+    training_targets = np.asarray(combined_dataset.targets)[training_indices]
 
     with tqdm(
         total=n_folds * epochs + epochs,
@@ -283,9 +269,8 @@ def main():
         ).to(device)
         criterion = nn.CrossEntropyLoss()
         optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=0.0)
-        full_train_loader = make_loader(training_dataset, shuffle=True, loader_seed=seed)
         for epoch in range(1, best_epoch + 1):
-            train_epoch(model, full_train_loader, criterion, optimizer)
+            train_epoch(model, train_loader, criterion, optimizer)
             progress.update(1)
             progress.set_postfix(phase="final", epoch=f"{epoch}/{best_epoch}")
 
@@ -294,7 +279,6 @@ def main():
             checkpoint_path,
         )
 
-    validation_loader = make_loader(validation_dataset)
     actual = []
     predicted = []
     confidences = []
@@ -337,7 +321,7 @@ def main():
         writer = csv.writer(file)
         writer.writerow(["Image", "Actual", "Predicted", "MaxSoftmaxConfidence"])
         validation_samples = [
-            combined_dataset.samples[index] for index in validation_indices
+            combined_dataset.samples[index] for index in validation_dataset.indices
         ]
         writer.writerows(
             (
