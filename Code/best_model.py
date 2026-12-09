@@ -1,28 +1,18 @@
 import os
-
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-
 import csv
 import random
 from contextlib import redirect_stdout
 from pathlib import Path
-
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    f1_score,
-    precision_score,
-    recall_score,
-)
+from sklearn.metrics import (accuracy_score,classification_report,f1_score,precision_score,recall_score)
 from sklearn.model_selection import StratifiedKFold
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets
 from tqdm import tqdm
-
 from CNN import CNN
 from cross_val_config import image_size, n_folds
 from evaluation import save_evaluation
@@ -43,7 +33,6 @@ confidence_path = results_path.parent / "best_model_validation_confidence.csv"
 history_start = "=== BEST_MODEL_HISTORY ==="
 history_end = "=== END_BEST_MODEL_HISTORY ==="
 
-
 def set_seed(value):
     """
     Set the seed for all relevant random number generators to ensure reproducibility.
@@ -56,7 +45,6 @@ def set_seed(value):
     torch.manual_seed(value)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(value)
-
 
 def evaluate(model, data_loader, criterion):
     """
@@ -82,7 +70,6 @@ def evaluate(model, data_loader, criterion):
         raise ValueError("Cannot evaluate an empty dataset")
     return total_loss / total, correct / total
 
-
 def train_epoch(model, data_loader, criterion, optimizer):
     """
     Single training epch for one model of the CV using the provided data loader, loss criterion, and optimizer.
@@ -97,7 +84,6 @@ def train_epoch(model, data_loader, criterion, optimizer):
         loss = criterion(model(images), labels)
         loss.backward()
         optimizer.step()
-
 
 def run_cross_validation(training_dataset, targets, progress):
     """
