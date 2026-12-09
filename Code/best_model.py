@@ -27,11 +27,12 @@ from CNN import CNN
 from cross_val_config import image_size, n_folds
 from evaluation import save_evaluation
 
-
+#Set constant seed for reproducitbility
 seed = 2026
 batch_size = 64
 epochs = 200
 learning_rate = 0.001
+#Pytorch setup and settings for files
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 project_root = Path(__file__).resolve().parent.parent
 results_path = project_root / "results" / "best_model_results.txt"
@@ -43,6 +44,12 @@ history_end = "=== END_BEST_MODEL_HISTORY ==="
 
 
 def set_seed(value):
+    """
+    Set the seed for all relevant random number generators to ensure reproducibility.
+    This function was partly written by AI based on code by me.
+    This therefore corresponds to useage level 2 
+    2026-12-09 -JS
+    """
     random.seed(value)
     np.random.seed(value)
     torch.manual_seed(value)
@@ -51,6 +58,12 @@ def set_seed(value):
 
 
 def make_loader(dataset, shuffle=False, loader_seed=seed):
+    """
+    Create loaders for the given dataset with specified batch size and shuffle option.
+    This function was partly written by AI based on code by me.
+    This therefore corresponds to useage level 2 
+    2026-12-09 -JS
+    """
     generator = torch.Generator()
     generator.manual_seed(loader_seed)
     return DataLoader(
@@ -63,6 +76,12 @@ def make_loader(dataset, shuffle=False, loader_seed=seed):
 
 
 def evaluate(model, data_loader, criterion):
+    """
+    Evaluate the model on the given data loader using the specified loss criterion.
+    This function was partly written by AI based on code by me.
+    This therefore corresponds to useage level 2 
+    2026-12-09 -JS
+    """
     total_loss = 0.0
     correct = 0
     total = 0
@@ -82,6 +101,12 @@ def evaluate(model, data_loader, criterion):
 
 
 def train_epoch(model, data_loader, criterion, optimizer):
+    """
+    Single training epch for one model of the CV using the provided data loader, loss criterion, and optimizer.
+    This function was partly written by AI based on code by me.
+    This therefore corresponds to useage level 2
+    2026-12-09 -JS
+    """
     model.train()
     for images, labels in data_loader:
         images, labels = images.to(device), labels.to(device)
@@ -92,6 +117,12 @@ def train_epoch(model, data_loader, criterion, optimizer):
 
 
 def run_cross_validation(training_dataset, targets, progress):
+    """
+    Set the seed for all relevant random number generators to ensure reproducibility.
+    This function was written by AI based on code by me, with later human modifications and verification.
+    This therefore corresponds to useage level 3
+    2026-12-09 -JS
+    """
     splitter = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
     fold_results = []
 
@@ -159,6 +190,12 @@ def run_cross_validation(training_dataset, targets, progress):
 
 
 def main():
+    """
+    Run cross validation procedure to determine the best number of epochs for training the CNN model, then train the model on the full training dataset using that number of epochs, and finally evaluate the model on the validation dataset.
+    This function was written by AI based on code by me, with later human modifications and verification.
+    This therefore corresponds to useage level 3
+    2026-12-09 -JS
+    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -177,23 +214,33 @@ def main():
             ),
         ]
     )
-    training_dataset = datasets.ImageFolder(
-        project_root / "images" / "train", transform=transform
+    combined_dataset = datasets.ImageFolder(
+        project_root / "images" / "combined", transform=transform
     )
-    validation_dataset = datasets.ImageFolder(
-        project_root / "images" / "valid", transform=transform
-    )
-    if training_dataset.classes != validation_dataset.classes:
-        raise ValueError("Training and validation folders must contain the same classes")
+    if not combined_dataset.samples:
+        raise ValueError(f"No images found in {combined_dataset.root}")
 
-    targets = np.asarray(training_dataset.targets)
+    all_targets = np.asarray(combined_dataset.targets)
+    class_counts = np.bincount(all_targets, minlength=len(combined_dataset.classes))
+    if np.any(class_counts < 5):
+        raise ValueError("Each class must contain at least five images to split")
+
+    split = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+    train_indices, validation_indices = next(
+        split.split(np.zeros(len(all_targets)), all_targets)
+    )
+    training_dataset = Subset(combined_dataset, train_indices.tolist())
+    validation_dataset = Subset(combined_dataset, validation_indices.tolist())
+    training_targets = all_targets[train_indices]
+    class_names = combined_dataset.classes
+
     with tqdm(
         total=n_folds * epochs + epochs,
         desc="Overall training progress",
         unit="epoch",
     ) as progress:
         fold_results, mean_test_accuracy, best_epoch = run_cross_validation(
-            training_dataset, targets, progress
+            training_dataset, training_targets, progress
         )
         best_mean_accuracy = float(mean_test_accuracy[best_epoch - 1])
         best_mean_train_loss = float(
@@ -261,7 +308,7 @@ def main():
             predicted.extend(predictions.cpu().tolist())
             confidences.extend(confidence.cpu().tolist())
 
-    class_ids = list(range(len(training_dataset.classes)))
+    class_ids = list(range(len(class_names)))
     accuracy = accuracy_score(actual, predicted)
     metrics = {
         "Accuracy": accuracy,
@@ -275,13 +322,13 @@ def main():
         actual,
         predicted,
         labels=class_ids,
-        target_names=training_dataset.classes,
+        target_names=class_names,
         zero_division=0,
     )
     matrix = save_evaluation(
         actual,
         predicted,
-        training_dataset.classes,
+        class_names,
         "cnn",
         results_path.parent / "best_model",
     )
@@ -289,15 +336,18 @@ def main():
     with confidence_path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["Image", "Actual", "Predicted", "MaxSoftmaxConfidence"])
+        validation_samples = [
+            combined_dataset.samples[index] for index in validation_indices
+        ]
         writer.writerows(
             (
                 Path(path).name,
-                training_dataset.classes[actual_label],
-                training_dataset.classes[predicted_label],
+                class_names[actual_label],
+                class_names[predicted_label],
                 confidence,
             )
             for (path, _), actual_label, predicted_label, confidence in zip(
-                validation_dataset.samples, actual, predicted, confidences
+                validation_samples, actual, predicted, confidences
             )
         )
 
@@ -333,6 +383,7 @@ def main():
         print(f"Mean fold test accuracy at selected epoch: {best_mean_accuracy:.2%}")
         print(f"Cross-validation details: {cross_validation_path}")
         print(f"Checkpoint: {checkpoint_path}")
+        print(f"Data source: {project_root / 'images' / 'combined'} (stratified 80/20 split)")
         print(f"Image size: {image_size}, batch size: {batch_size}")
         print(f"\nValidation accuracy: {accuracy:.2%}\n")
         print(metrics)
@@ -343,8 +394,8 @@ def main():
         print("\nPer-class classification report (recall is sensitivity):")
         print(report)
         print("Confusion Matrix (rows = actual, columns = predicted):")
-        print("Actual \\ Predicted\t" + "\t".join(training_dataset.classes))
-        for class_name, row in zip(training_dataset.classes, matrix):
+        print("Actual \\ Predicted\t" + "\t".join(class_names))
+        for class_name, row in zip(class_names, matrix):
             print(class_name + "\t" + "\t".join(map(str, row)))
 
     print(f"Validation accuracy: {accuracy:.2%}")
