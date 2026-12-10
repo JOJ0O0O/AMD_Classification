@@ -2,19 +2,11 @@ import os
 
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
-import argparse
-import random
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torch.optim as optim
-from torchvision import datasets, transforms
 from CNN import CNN
-from logistic_regression import LogisticRegression
 from pathlib import Path
-from skorch import NeuralNetClassifier
-from skorch.callbacks import Callback
-from sklearn.model_selection import GridSearchCV, ParameterGrid, StratifiedKFold
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -23,8 +15,6 @@ from sklearn.metrics import (
     recall_score,
 )
 import numpy as np
-import tqdm
-import sys
 from contextlib import redirect_stdout
 # BEGIN GRAD-CAM CHANGES: Imports for the overlays and the shared colour scale.
 # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
@@ -37,21 +27,16 @@ from main_wo_distortion import IMAGENET_MEAN, IMAGENET_STD, load_images
 from cross_val_config import image_size
 from evaluation import save_evaluation
 
-seed = 2026
-random.seed(seed)
-np.random.seed(seed)
-torch.manual_seed(seed)
-if torch.cuda.is_available():
-    torch.cuda.manual_seed_all(seed)
 torch.backends.cudnn.deterministic = True
 torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True)
 
 batch_size = 64
-epochs = 10
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-train_loader, test_loader, class_names = load_images(
+# Use the held-out validation split for checkpoint evaluation.
+# Codex change | Date: 2026-12-10 | Access method: VS Code Plugin
+_, validation_loader, class_names = load_images(
     folder="images",
     image_size=image_size,
     batch_size=batch_size,
@@ -63,34 +48,9 @@ model = CNN(
     hidden_features=128,
 ).to(device)
 
-criterion = nn.CrossEntropyLoss()
-optimizer = optim.Adam(
-    model.parameters(),
-    lr=0.001,
-    weight_decay=0.0,
-)
-
 results_path = Path(__file__).resolve().parent.parent / "results" / "final_model_results.txt"
 results_path.parent.mkdir(parents=True, exist_ok=True)
-checkpoint_path = results_path.parent / "best_model_best_train_loss.pt"
-history_start = "=== BEST_MODEL_HISTORY ==="
-history_end = "=== END_BEST_MODEL_HISTORY ==="
-
-
-def evaluate(data_loader):
-    total_loss = 0.0
-    correct = 0
-    total = 0
-
-    with torch.no_grad():
-        for images, labels in data_loader:
-            images, labels = images.to(device), labels.to(device)
-            outputs = model(images)
-            total_loss += criterion(outputs, labels).item() * labels.size(0)
-            correct += (outputs.argmax(dim=1) == labels).sum().item()
-            total += labels.size(0)
-
-    return total_loss / total, correct / total
+checkpoint_path = results_path.parent / "best_model_final.pt"
 
 
 # BEGIN GRAD-CAM CHANGES: Compute the heatmaps and render the colour scale.
@@ -156,7 +116,7 @@ def save_grad_cam_color_scale(output_path, colormap, scale):
 
 # BEGIN CALIBRATION CHANGES: Summarise calibration and plot each predicted class.
 # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
-def compute_calibration(actual, predicted, confidences, *, min_bin_size=40, max_bins=10):
+def compute_calibration(actual, predicted, confidences, *, min_bin_size, max_bins):
     """Return per-bin counts, mean confidences and accuracies, plus weighted ECE.
 
     Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
@@ -244,19 +204,8 @@ def save_reliability_diagram(bins, ece, output_path, *, class_name):
 # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
 
 
-best_train_loss = float("inf")
-best_epoch = 0
-
-for epoch in range(1, epochs + 1):
-    model.train()
-    for images, labels in train_loader:
-        images, labels = images.to(device), labels.to(device)
-
-        optimizer.zero_grad()
-        loss = criterion(model(images), labels)
-        loss.backward()
-        optimizer.step()
-
+state_dict = torch.load(checkpoint_path, map_location=device, weights_only=True)
+model.load_state_dict(state_dict)
 model.eval()
 actual = []
 predicted = []
@@ -278,7 +227,7 @@ image_mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
 image_std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
 
 with torch.enable_grad():
-    for images, labels in test_loader:
+    for images, labels in validation_loader:
         # BEGIN CALIBRATION CHANGES: Collect confidence alongside the predicted labels.
         # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
         predictions, heatmaps, batch_confidences = compute_grad_cam(
@@ -314,15 +263,12 @@ save_grad_cam_color_scale(
 # END GRAD-CAM CHANGES
 # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
 
-# BEGIN CALIBRATION CHANGES: Compute pooled and class-specific calibration from validation.
+# BEGIN CALIBRATION CHANGES: Compute calibration for each predicted class.
 # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
 actual_labels = np.asarray(actual)
 predicted_labels = np.asarray(predicted)
 prediction_confidences = np.asarray(confidences)
-pooled_bins, pooled_ece = compute_calibration(
-    actual_labels, predicted_labels, prediction_confidences
-)
-calibration_results = [("All validation predictions", pooled_bins, pooled_ece, None)]
+calibration_results = []
 class_min_bin_size = 20
 class_max_bins = 5
 
@@ -369,10 +315,12 @@ matrix = save_evaluation(
 )
 
 with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
-    print("\n=== FINAL RESULTS FROM BEST TRAINING-LOSS CHECKPOINT ===")
-    print(f"Seed: {seed}")
-    print(f"Image size: {image_size}, batch size: {batch_size}, epochs: {epochs}")
-    print(f"Test accuracy: {accuracy:.2%}\n")
+    # Identify the loaded checkpoint and the validation settings in the report.
+    # Codex change | Date: 2026-12-10 | Access method: VS Code Plugin
+    print("=== FINAL VALIDATION RESULTS ===")
+    print(f"Checkpoint: {checkpoint_path.name}")
+    print(f"Image size: {image_size}, batch size: {batch_size}")
+    print(f"Validation accuracy: {accuracy:.2%}\n")
     print(metrics)
     print("\nPer-class classification report (recall is sensitivity):")
     print(report)
@@ -381,9 +329,9 @@ with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
     for class_name, row in zip(class_names, matrix):
         print(class_name + "\t" + "\t".join(map(str, row)))
 
-    # BEGIN CALIBRATION CHANGES: Report pooled and class-specific bin statistics and ECE.
+    # BEGIN CALIBRATION CHANGES: Report bin statistics and ECE for each predicted class.
     # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
-    print("\n=== VALIDATION CALIBRATION ===")
+    print("\n=== VALIDATION CALIBRATION BY PREDICTED CLASS ===")
     print(
         f"Class diagrams use up to {class_max_bins} adaptive bins, "
         f"with at least {class_min_bin_size} predictions per bin when possible."
@@ -402,10 +350,9 @@ with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
                     f"{bin_index}\t{count}\t{mean_confidence:.2%}\t"
                     f"{observed_accuracy:.2%}\t{gap:+.2f}"
                 )
-        if diagram_path is not None:
-            print(f"Reliability diagram: {diagram_path.name}")
+        print(f"Reliability diagram: {diagram_path.name}")
     # END CALIBRATION CHANGES
     # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
 
-print(f"Test-Accuracy from best checkpoint: {accuracy:.2%}")
+print(f"Validation accuracy: {accuracy:.2%}")
 print(f"Vollständiger Bericht: {results_path}")
