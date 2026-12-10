@@ -13,11 +13,13 @@ the uncertainty.
 
 import math
 import warnings
+from typing import NamedTuple
 from pathlib import Path
 import csv
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.ticker import MaxNLocator, PercentFormatter
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
 from uncertainties import ufloat
 
@@ -217,6 +219,15 @@ HISTORY_END = "=== END_BEST_MODEL_HISTORY ==="
 HISTORY_HEADER = "Epoch,TrainLoss,TrainAccuracy,TestLoss,TestAccuracy"
 
 
+class CrossValidationHistory(NamedTuple):
+    epochs: np.ndarray
+    folds: list[int]
+    train_accuracy: np.ndarray
+    test_accuracy: np.ndarray
+    train_loss: np.ndarray
+    test_loss: np.ndarray
+
+
 def read_latest_history(path: Path) -> dict[str, list[float]]:
     lines = path.read_text(encoding="utf-8").splitlines()
     starts = [index for index, line in enumerate(lines) if line.strip() == HISTORY_START]
@@ -258,100 +269,238 @@ def read_latest_history(path: Path) -> dict[str, list[float]]:
     return columns
 
 
-def plot_history(history: dict[str, list[float]], output_path: Path) -> None:
-    """
-    Plot the training history (loss and accuracy per epoch) and save it as PDF and PNG.
+def read_cross_validation_history(path: Path) -> CrossValidationHistory:
+    required_columns = {
+        "Fold",
+        "Epoch",
+        "TrainAccuracy",
+        "TestAccuracy",
+        "TrainLoss",
+        "TestLoss",
+    }
+    results: dict[int, dict[int, tuple[float, float, float, float]]] = {}
 
-    Date: 2026-12-07.
-    Written by: Chat-GPT 6.2 Luna.
-    Level: 3, the function was writtten by AI, augmented and verified by me. -JS
-    """
-    epochs = np.asarray(history["Epoch"])
-    train_accuracy = np.asarray(history["TrainAccuracy"]) * 100
-    test_accuracy = np.asarray(history["TestAccuracy"]) * 100
-    train_loss = np.asarray(history["TrainLoss"])
-    test_loss = np.asarray(history["TestLoss"])
+    with Path(path).open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames is None or not required_columns.issubset(reader.fieldnames):
+            raise ValueError(
+                f"Cross-validation CSV {path} must contain "
+                f"{', '.join(sorted(required_columns))}"
+            )
+        for row in reader:
+            fold = int(row["Fold"])
+            epoch = int(row["Epoch"])
+            train_accuracy = float(row["TrainAccuracy"])
+            test_accuracy = float(row["TestAccuracy"])
+            train_loss = float(row["TrainLoss"])
+            test_loss = float(row["TestLoss"])
+            if not 0 <= train_accuracy <= 1 or not 0 <= test_accuracy <= 1:
+                raise ValueError(
+                    f"Accuracies in {path} must be between 0 and 1; "
+                    f"got fold {fold}, epoch {epoch}"
+                )
+            if train_loss < 0 or test_loss < 0:
+                raise ValueError(
+                    f"Losses in {path} must be non-negative; "
+                    f"got fold {fold}, epoch {epoch}"
+                )
+            fold_results = results.setdefault(fold, {})
+            if epoch in fold_results:
+                raise ValueError(f"Duplicate fold {fold}, epoch {epoch} in {path}")
+            fold_results[epoch] = (
+                train_accuracy,
+                test_accuracy,
+                train_loss,
+                test_loss,
+            )
 
-    figure, (accuracy_axis, loss_axis) = plt.subplots(1, 2, figsize=(13, 5))
+    if len(results) < 2:
+        raise ValueError(f"At least two folds are required in {path}")
 
-    train_accuracy_line, = accuracy_axis.plot(
-        epochs, train_accuracy, markersize=3, label="Training accuracy",color = "#1d3067"
+    folds = sorted(results)
+    epochs = sorted(set.union(*(set(results[fold]) for fold in folds)))
+    if epochs != list(range(1, epochs[-1] + 1)):
+        raise ValueError(f"Epochs in {path} must run consecutively from 1")
+    if any(set(results[fold]) != set(epochs) for fold in folds):
+        raise ValueError(f"Every fold in {path} must have results for the same epochs")
+
+    train_accuracy = np.asarray(
+        [[results[fold][epoch][0] for epoch in epochs] for fold in folds]
     )
-    test_accuracy_line, = accuracy_axis.plot(
-        epochs, test_accuracy, markersize=3, label="Validation accuracy", color =  "#83add2"
+    test_accuracy = np.asarray(
+        [[results[fold][epoch][1] for epoch in epochs] for fold in folds]
     )
-    best_train_accuracy = int(np.argmax(train_accuracy))
-    best_test_accuracy = int(np.argmax(test_accuracy))
-    accuracy_axis.scatter(
-        epochs[best_train_accuracy],
-        train_accuracy[best_train_accuracy],
-        marker="*",
-        s=150,
-        color=train_accuracy_line.get_color(),
-        label=f"Best training accuracy (epoch {int(epochs[best_train_accuracy])})",
+    train_loss = np.asarray(
+        [[results[fold][epoch][2] for epoch in epochs] for fold in folds]
+    )
+    test_loss = np.asarray(
+        [[results[fold][epoch][3] for epoch in epochs] for fold in folds]
+    )
+    if not all(
+        np.all(np.isfinite(values))
+        for values in (train_accuracy, test_accuracy, train_loss, test_loss)
+    ):
+        raise ValueError(f"Non-finite metrics found in {path}")
+
+    return CrossValidationHistory(
+        np.asarray(epochs),
+        folds,
+        train_accuracy,
+        test_accuracy,
+        train_loss,
+        test_loss,
+    )
+
+
+def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
+    """Plot mean CV training/test accuracy and loss with fold standard deviation."""
+    epochs = history.epochs
+    train_accuracy = history.train_accuracy * 100
+    test_accuracy = history.test_accuracy * 100
+    train_accuracy_mean = train_accuracy.mean(axis=0)
+    train_accuracy_std = train_accuracy.std(axis=0, ddof=1)
+    test_accuracy_mean = test_accuracy.mean(axis=0)
+    test_accuracy_std = test_accuracy.std(axis=0, ddof=1)
+    train_loss_mean = history.train_loss.mean(axis=0)
+    train_loss_std = history.train_loss.std(axis=0, ddof=1)
+    test_loss_mean = history.test_loss.mean(axis=0)
+    test_loss_std = history.test_loss.std(axis=0, ddof=1)
+    best_index = int(np.argmax(test_accuracy_mean))
+    best_epoch = int(epochs[best_index])
+
+    train_accuracy_color =  "#1d3067"
+    test_accuracy_color = "#83add2"
+    train_loss_color =  "#1d3067"
+    test_loss_color = "#83add2"
+    figure, axes = plt.subplots(1, 2, figsize=(13, 5.8), sharex=True)
+
+    accuracy_axis = axes[0]
+    accuracy_axis.fill_between(
+        epochs,
+        np.clip(train_accuracy_mean - train_accuracy_std, 0, 100),
+        np.clip(train_accuracy_mean + train_accuracy_std, 0, 100),
+        color=train_accuracy_color,
+        alpha=0.13,
+        label="Training accuracy ±1 SD",
+        zorder=1,
+    )
+    accuracy_axis.fill_between(
+        epochs,
+        np.clip(test_accuracy_mean - test_accuracy_std, 0, 100),
+        np.clip(test_accuracy_mean + test_accuracy_std, 0, 100),
+        color=test_accuracy_color,
+        alpha=0.12,
+        label="Test accuracy ±1 SD",
+        zorder=1,
+    )
+    accuracy_axis.plot(
+        epochs,
+        train_accuracy_mean,
+        color=train_accuracy_color,
+        linewidth=2.6,
+        label="Mean training accuracy",
         zorder=3,
     )
-    accuracy_axis.scatter(
-        epochs[best_test_accuracy],
-        test_accuracy[best_test_accuracy],
-        marker="*",
-        s=150,
-        color=test_accuracy_line.get_color(),
-        label=f"Best validation accuracy (epoch {int(epochs[best_test_accuracy])})",
+    accuracy_axis.plot(
+        epochs,
+        test_accuracy_mean,
+        color=test_accuracy_color,
+        linewidth=2.4,
+        label="Mean test accuracy",
         zorder=3,
     )
-    accuracy_axis.set_title("Accuracy per epoch", fontsize=20)
-    accuracy_axis.set_xlabel("Epoch", fontsize=14)
-    accuracy_axis.set_ylabel("Accuracy (%)", fontsize=14)
-    accuracy_axis.grid(True, alpha=0.3)
-    accuracy_axis.legend(fontsize=14)
+    accuracy_axis.set_title(
+        "Training and test accuracy", fontsize=13, fontweight="bold", pad=10
+    )
+    accuracy_axis.set_ylabel("Accuracy (%)")
+    accuracy_axis.set_ylim(0, 100)
+    accuracy_axis.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
 
-    train_loss_line, = loss_axis.plot(
-        epochs, train_loss, markersize=3, label="Training loss", color = "#1d3067"
+    loss_axis = axes[1]
+    loss_axis.fill_between(
+        epochs,
+        np.clip(train_loss_mean - train_loss_std, 0, None),
+        train_loss_mean + train_loss_std,
+        color=train_loss_color,
+        alpha=0.12,
+        label="Training loss ±1 SD",
+        zorder=1,
     )
-    test_loss_line, = loss_axis.plot(
-        epochs, test_loss, markersize=3, label="Validation loss", color =  "#83add2"
+    loss_axis.fill_between(
+        epochs,
+        np.clip(test_loss_mean - test_loss_std, 0, None),
+        test_loss_mean + test_loss_std,
+        color=test_loss_color,
+        alpha=0.12,
+        label="Test loss ±1 SD",
+        zorder=1,
     )
-    best_train_loss = int(np.argmin(train_loss))
-    best_test_loss = int(np.argmin(test_loss))
-    loss_axis.scatter(
-        epochs[best_train_loss],
-        train_loss[best_train_loss],
-        marker="*",
-        s=150,
-        color=train_loss_line.get_color(),
-        label=f"Best training loss (epoch {int(epochs[best_train_loss])})",
+    loss_axis.plot(
+        epochs,
+        train_loss_mean,
+        color=train_loss_color,
+        linewidth=2.4,
+        label="Mean training loss",
         zorder=3,
     )
-    loss_axis.scatter(
-        epochs[best_test_loss],
-        test_loss[best_test_loss],
-        marker="*",
-        s=150,
-        color=test_loss_line.get_color(),
-        label=f"Best validation loss (epoch {int(epochs[best_test_loss])})",
+    loss_axis.plot(
+        epochs,
+        test_loss_mean,
+        color=test_loss_color,
+        linewidth=2.4,
+        label="Mean test loss",
         zorder=3,
     )
-    loss_axis.set_title("Loss per epoch", fontsize=20)
-    loss_axis.set_xlabel("Epoch", fontsize=14)
-    loss_axis.set_ylabel("Cross-entropy loss", fontsize=14)
-    loss_axis.grid(True, alpha=0.3)
-    loss_axis.legend(fontsize=14)
+    loss_axis.set_title("Training and test loss", fontsize=13, fontweight="bold", pad=10)
+    loss_axis.set_ylabel("Cross-entropy loss")
 
-    figure.tight_layout()
+    for axis in axes:
+        axis.axvline(
+            best_epoch,
+            color="#4A5568",
+            linestyle="--",
+            linewidth=1.1,
+            alpha=0.8,
+            label=f"Selected epoch ({best_epoch})",
+            zorder=2,
+        )
+        axis.set_xlabel("Epoch")
+        axis.set_xlim(epochs[0], epochs[-1])
+        axis.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=8))
+        axis.grid(axis="y", color="#DCE3EA", linewidth=0.8)
+        axis.set_axisbelow(True)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+
+    legend_options = {
+        "loc": "upper center",
+        "bbox_to_anchor": (0.5, -0.18),
+        "frameon": False,
+        "fontsize": 13,
+        "ncol": 2,
+    }
+    accuracy_axis.legend(**legend_options)
+    loss_axis.legend(**legend_options)
+    figure.suptitle(
+        f"{len(history.folds)}-Fold Cross-Validation (Mean ± 1 SD)",
+        fontsize=16,
+        fontweight="bold",
+        y=0.96,
+    )
+    figure.subplots_adjust(left=0.08, right=0.98, bottom=0.27, top=0.86, wspace=0.25)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(output_path, dpi=300, bbox_inches="tight")
+    figure.savefig(output_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(figure)
 
 
 def main() -> None:
     project_root = Path(__file__).resolve().parent.parent
     results_dir = project_root / "results"
-    history_path = results_dir / "best_model_results.txt"
-    output_path = results_dir / "best_model_training_history.png"
-    history = read_latest_history(history_path)
+    history_path = results_dir / "best_model_cross_validation.csv"
+    output_path = results_dir / "figures" / "best_model_training_history.png"
+    history = read_cross_validation_history(history_path)
     plot_history(history, output_path)
-    print(f"Training-history plot saved to: {output_path}")
+    print(f"Cross-validation accuracy/loss plot saved to: {output_path}")
 
 
 if __name__ == "__main__":
