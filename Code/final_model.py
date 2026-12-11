@@ -17,13 +17,13 @@ from sklearn.metrics import (
 import numpy as np
 from contextlib import redirect_stdout
 # BEGIN GRAD-CAM CHANGES: Imports for the overlays and the shared colour scale.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 import matplotlib.pyplot as plt
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
 from main_wo_distortion import IMAGENET_MEAN, IMAGENET_STD, load_images
 # END GRAD-CAM CHANGES
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 from cross_val_config import image_size
 from evaluation import save_evaluation
 
@@ -35,7 +35,7 @@ batch_size = 64
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # Use the held-out validation split for checkpoint evaluation.
-# Codex change | Date: 2026-12-10 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-10 | Access method: VS Code Plugin; usage level 3
 _, validation_loader, class_names = load_images(
     folder="images",
     image_size=image_size,
@@ -54,13 +54,13 @@ checkpoint_path = results_path.parent / "best_model_final.pt"
 
 
 # BEGIN GRAD-CAM CHANGES: Compute the heatmaps and render the colour scale.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 def compute_grad_cam(model, images, target_layer):
     # CALIBRATION CHANGE: Include confidence in the validation batch outputs.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     """Return the predicted class, Grad-CAM heatmap and confidence per image.
 
-    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     """
     captured_features = []
 
@@ -73,7 +73,7 @@ def compute_grad_cam(model, images, target_layer):
     predictions = logits.argmax(dim=1)
 
     # In eval mode, each score depends only on its own image.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     target_scores = logits.gather(1, predictions.unsqueeze(1))
     gradients, = torch.autograd.grad(target_scores.sum(), features)
     weights = gradients.mean(dim=(2, 3), keepdim=True)
@@ -83,22 +83,22 @@ def compute_grad_cam(model, images, target_layer):
     ).squeeze(1)
 
     # Scale each image independently and keep all-zero maps at zero.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     heatmaps = heatmaps - heatmaps.amin(dim=(1, 2), keepdim=True)
     peaks = heatmaps.amax(dim=(1, 2), keepdim=True)
     heatmaps = heatmaps / peaks.clamp_min(torch.finfo(heatmaps.dtype).tiny)
     # BEGIN CALIBRATION CHANGES: Reuse the logits from the Grad-CAM forward pass.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     confidences = logits.detach().softmax(dim=1).amax(dim=1)
     return predictions.cpu(), heatmaps.cpu(), confidences.cpu()
     # END CALIBRATION CHANGES
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 
 def save_grad_cam_color_scale(output_path, colormap, scale):
     """Save a single legend for the activation colours used in all overlays.
 
-    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     """
     figure, axis = plt.subplots(figsize=(7, 1.3))
     figure.colorbar(
@@ -111,15 +111,15 @@ def save_grad_cam_color_scale(output_path, colormap, scale):
     figure.savefig(output_path, dpi=180, bbox_inches="tight")
     plt.close(figure)
 # END GRAD-CAM CHANGES
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 
 # BEGIN CALIBRATION CHANGES: Summarise calibration and plot each predicted class.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 def compute_calibration(actual, predicted, confidences, *, min_bin_size, max_bins):
     """Return per-bin counts, mean confidences and accuracies, plus weighted ECE.
 
-    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     """
     confidence = np.asarray(confidences, dtype=float)
     actual = np.asarray(actual)
@@ -136,14 +136,14 @@ def compute_calibration(actual, predicted, confidences, *, min_bin_size, max_bin
     correct = actual == predicted
 
     # Adapt the number of bins to the sample count and the requested minimum bin size.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     target_bin_count = max(1, min(max_bins, sample_count // min_bin_size))
     order = np.argsort(confidence)
     sorted_confidence = confidence[order]
     target_cuts = np.arange(1, target_bin_count) * sample_count // target_bin_count
 
     # Keep identical scores together and merge any resulting undersized bins.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     candidate_cuts = np.searchsorted(
         sorted_confidence, sorted_confidence[target_cuts - 1], side="right"
     )
@@ -168,7 +168,7 @@ def compute_calibration(actual, predicted, confidences, *, min_bin_size, max_bin
 def save_reliability_diagram(bins, ece, output_path, *, class_name):
     """Plot observed accuracy against mean confidence for one predicted class.
 
-    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     """
     mean_confidences = [mean_confidence for _, mean_confidence, _ in bins]
     accuracies = [accuracy for _, _, accuracy in bins]
@@ -201,7 +201,7 @@ def save_reliability_diagram(bins, ece, output_path, *, class_name):
     figure.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(figure)
 # END CALIBRATION CHANGES
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 
 state_dict = torch.load(checkpoint_path, map_location=device, weights_only=True)
@@ -210,10 +210,10 @@ model.eval()
 actual = []
 predicted = []
 confidences = []  # CALIBRATION CHANGE: Collect one confidence per validation image.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 # BEGIN GRAD-CAM CHANGES: Explain every validation prediction in one pass.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 grad_cam_path = results_path.parent / "Grad-CAM_images"
 for class_name in class_names:
     (grad_cam_path / class_name).mkdir(parents=True, exist_ok=True)
@@ -229,18 +229,18 @@ image_std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
 with torch.enable_grad():
     for images, labels in validation_loader:
         # BEGIN CALIBRATION CHANGES: Collect confidence alongside the predicted labels.
-        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
         predictions, heatmaps, batch_confidences = compute_grad_cam(
             model, images.to(device), target_layer
         )
         confidences.extend(batch_confidences.tolist())
         # END CALIBRATION CHANGES
-        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
         batch_actual = labels.tolist()
         batch_predicted = predictions.tolist()
 
         # Undo the loader's normalisation before blending the heatmap with the image.
-        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+        # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
         rgb_images = (images * image_std + image_mean).clamp(0, 1)
         rgb_images = rgb_images.permute(0, 2, 3, 1).numpy()
         for image_number, (image, heatmap, actual_id, predicted_id) in enumerate(
@@ -261,10 +261,10 @@ save_grad_cam_color_scale(
     grad_cam_path / "color_scale.png", grad_cam_colormap, grad_cam_scale
 )
 # END GRAD-CAM CHANGES
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 # BEGIN CALIBRATION CHANGES: Compute calibration for each predicted class.
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 actual_labels = np.asarray(actual)
 predicted_labels = np.asarray(predicted)
 prediction_confidences = np.asarray(confidences)
@@ -287,7 +287,7 @@ for class_id, class_name in enumerate(class_names):
         (f"Predicted class {class_name}", class_bins, class_ece, reliability_path)
     )
 # END CALIBRATION CHANGES
-# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+# Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 class_ids = list(range(len(class_names)))
 accuracy = accuracy_score(actual, predicted)
@@ -316,7 +316,7 @@ matrix = save_evaluation(
 
 with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
     # Identify the loaded checkpoint and the validation settings in the report.
-    # Codex change | Date: 2026-12-10 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-10 | Access method: VS Code Plugin; usage level 3
     print("=== FINAL VALIDATION RESULTS ===")
     print(f"Checkpoint: {checkpoint_path.name}")
     print(f"Image size: {image_size}, batch size: {batch_size}")
@@ -330,7 +330,7 @@ with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
         print(class_name + "\t" + "\t".join(map(str, row)))
 
     # BEGIN CALIBRATION CHANGES: Report bin statistics and ECE for each predicted class.
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
     print("\n=== VALIDATION CALIBRATION BY PREDICTED CLASS ===")
     print(
         f"Class diagrams use up to {class_max_bins} adaptive bins, "
@@ -352,7 +352,7 @@ with results_path.open("w", encoding="utf-8") as file, redirect_stdout(file):
                 )
         print(f"Reliability diagram: {diagram_path.name}")
     # END CALIBRATION CHANGES
-    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin
+    # Codex change | Date: 2026-12-09 | Access method: VS Code Plugin; usage level 3
 
 print(f"Validation accuracy: {accuracy:.2%}")
 print(f"Vollständiger Bericht: {results_path}")
