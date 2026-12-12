@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+    \centering
+    \caption{Class-wise recall $R$, precision $P$ and $F_1$-score of the CNN on the test set. Uncertainties of $R$ and $P$ are binomial standard errors, the uncertainty of $F_1$ follows from Gaussian error propagation.}
+    \label{tab:metrics_cnn}
+    \begin{tabular}{lccc}
+        \hline
+        \textbf{Class} & \textbf{Recall $R$} & \textbf{Precision $P$} & \textbf{$F_1$-score} \\
+        \hline
+        amd & $0.359 \pm 0.054$ & $0.491 \pm 0.066$ & $0.415 \pm 0.043$ \\
+        cataract & $1.0 \pm 0$ & $0.842 \pm 0.034$ & $0.914 \pm 0.020$ \\
+        diabetes & $0.354 \pm 0.049$ & $0.596 \pm 0.065$ & $0.444 \pm 0.042$ \\
+        normal & $0.900 \pm 0.030$ & $0.634 \pm 0.040$ & $0.744 \pm 0.030$ \\
+        \hline
+        \multicolumn{4}{l}{Accuracy: $0.670 \pm 0.024$} \\
+        \hline
+    \end{tabular}
+\end{table}

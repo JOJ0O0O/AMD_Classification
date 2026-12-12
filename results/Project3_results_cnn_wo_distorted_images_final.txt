@@ -2,7 +2,7 @@ Model: cnn
 
 Best parameters: {'batch_size': 64, 'lr': 0.001, 'max_epochs': 30, 'module__channels': (32, 64, 128), 'module__hidden_features': 128, 'module__kernel_size': 3, 'optimizer__weight_decay': 0.0}
 
-test accuracy 64.05%
+validation accuracy 64.05%
 
 {'Accuracy': 0.6405405405405405, 'Precision': 0.643460478889307, 'Sensitivity_recall': 0.63125, 'F1_score': 0.5742921762135718}
 Per-class and averaged classification report (recall is sensitivity):
