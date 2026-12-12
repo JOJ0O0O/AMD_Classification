@@ -1,31 +1,33 @@
 Model: logreg
 
-Best parameters: {'batch_size': 64, 'lr': 0.0001, 'max_epochs': 10, 'optimizer__weight_decay': 0.0}
+Best parameters: {'batch_size': 64, 'lr': 0.0001, 'max_epochs': 100, 'optimizer__weight_decay': 0.01}
 
-test accuracy 59.73%
+test accuracy 66.76%
 
-{'Accuracy': 0.5972972972972973, 'Precision': 0.6359868489719236, 'Sensitivity_recall': 0.580224358974359, 'F1_score': 0.5700220279797257}
+{'Accuracy': 0.6675675675675675, 'Precision': 0.6637376048298613, 'Sensitivity_recall': 0.6576522435897436, 'F1_score': 0.6464037329300694}
 Per-class and averaged classification report (recall is sensitivity):
               precision    recall  f1-score   support
 
-         amd       0.81      0.27      0.40        78
-    cataract       0.71      0.81      0.76        96
-    diabetes       0.46      0.48      0.47        96
-      normal       0.57      0.76      0.65       100
+         amd       0.69      0.47      0.56        78
+    cataract       0.73      0.97      0.83        96
+    diabetes       0.62      0.44      0.51        96
+      normal       0.62      0.75      0.68       100
 
-    accuracy                           0.60       370
-   macro avg       0.64      0.58      0.57       370
-weighted avg       0.63      0.60      0.58       370
+    accuracy                           0.67       370
+   macro avg       0.66      0.66      0.65       370
+weighted avg       0.66      0.67      0.65       370
 
 Confusion Matrix (rows = actual, columns = predicted):
 Actual \ Predicted	amd	cataract	diabetes	normal
-amd	21	21	22	14
-cataract	2	78	13	3
-diabetes	2	7	46	41
-normal	1	4	19	76
+amd	37	15	14	12
+cataract	3	93	0	0
+diabetes	8	12	42	34
+normal	6	7	12	75
 Mean test accuracy from Cross validation:
-[0.57945635 0.57811963 0.59161394 0.62205043 0.59500421 0.61799272
- 0.53481147 0.57001243 0.58281279 0.61866565 0.61798449 0.60311323]
+[0.65449628 0.64841109 0.62880325 0.64908722 0.65043949 0.66463827
+ 0.65179175 0.65449628 0.6653144  0.65111562 0.61460446 0.58823529
+ 0.58147397 0.6132522  0.60987153 0.65652468 0.65382015 0.62339419]
 Standard deviation of the test accuracy from Cross validation:
-[0.01594284 0.03893044 0.00298065 0.01259097 0.01122042 0.01123597
- 0.01383718 0.04839081 0.01988992 0.00650349 0.00093443 0.00446458]
+[0.02567524 0.02326525 0.0201483  0.02756432 0.02692672 0.01723806
+ 0.01633948 0.02841366 0.01293518 0.00922122 0.0186642  0.04120527
+ 0.02917573 0.05007947 0.03317875 0.02205478 0.02155156 0.02320622]
