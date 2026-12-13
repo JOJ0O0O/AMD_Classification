@@ -410,9 +410,9 @@ def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
         zorder=3,
     )
     accuracy_axis.set_title(
-        "Training and test accuracy", fontsize=13, fontweight="bold", pad=10
+        "Training and test accuracy", fontsize=16, fontweight="bold", pad=10
     )
-    accuracy_axis.set_ylabel("Accuracy (%)")
+    accuracy_axis.set_ylabel("Accuracy (%)", fontsize=16, fontweight="bold")
     accuracy_axis.set_ylim(0, 100)
     accuracy_axis.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
 
@@ -451,8 +451,8 @@ def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
         label="Mean test loss",
         zorder=3,
     )
-    loss_axis.set_title("Training and test loss", fontsize=13, fontweight="bold", pad=10)
-    loss_axis.set_ylabel("Cross-entropy loss")
+    loss_axis.set_title("Training and test loss", fontsize=16, fontweight="bold", pad=10)
+    loss_axis.set_ylabel("Cross-entropy loss", fontsize=16, fontweight="bold")
 
     for axis in axes:
         axis.axvline(
@@ -464,7 +464,7 @@ def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
             label=f"Selected epoch ({best_epoch})",
             zorder=2,
         )
-        axis.set_xlabel("Epoch")
+        axis.set_xlabel("Epoch", fontsize=16, fontweight="bold")
         axis.set_xlim(epochs[0], epochs[-1])
         axis.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=8))
         axis.grid(axis="y", color="#DCE3EA", linewidth=0.8)
@@ -476,14 +476,14 @@ def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
         "loc": "upper center",
         "bbox_to_anchor": (0.5, -0.18),
         "frameon": False,
-        "fontsize": 13,
+        "fontsize": 15,
         "ncol": 2,
     }
     accuracy_axis.legend(**legend_options)
     loss_axis.legend(**legend_options)
     figure.suptitle(
         f"{len(history.folds)}-Fold Cross-Validation (Mean ± 1 SD)",
-        fontsize=16,
+        fontsize=18,
         fontweight="bold",
         y=0.96,
     )
