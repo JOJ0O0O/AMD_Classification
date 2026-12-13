@@ -15,8 +15,8 @@ Used Model: ChatGPT G with low reasoning
 Last use: 3.12.26 11:23h
 '''
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-RESULTS_DIR = PROJECT_ROOT / "results" / "forest"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RESULTS_DIR = PROJECT_ROOT / "results" / "random_forest"
 
 df = pd.read_csv(RESULTS_DIR / "forest_grid_results.csv")
 

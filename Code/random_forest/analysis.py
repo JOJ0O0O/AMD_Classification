@@ -12,7 +12,7 @@ Used Model: ChatGPT G with low reasoning
 Last use: 03.12.26 17:35h
 '''
 
-RESULTS_DIR = Path(__file__).resolve().parent.parent / "results" / "forest"
+RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "random_forest"
 #load the complete grid result so each hyperparameter can be checked
 df = pd.read_csv(RESULTS_DIR / "forest_grid_results.csv")
 purple = plt.get_cmap("Purples")

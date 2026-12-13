@@ -50,7 +50,12 @@ def main(n_estimators = 100, max_depth = 8, min_samples_leaf = 5, dataset = None
     print(f"Training took {training_time:.2f} seconds")
 
     #create a subfolder for results if not already existent
-    results_dir = (Path(__file__).resolve().parent.parent / "results" / "forest" / f"n_estimators_{n_estimators}")
+    results_dir = (
+        Path(__file__).resolve().parents[2]
+        / "results"
+        / "random_forest"
+        / f"n_estimators_{n_estimators}"
+    )
     results_dir.mkdir(parents=True, exist_ok=True)
 
     # Unique filename for each parameter combination
@@ -75,6 +80,7 @@ def main(n_estimators = 100, max_depth = 8, min_samples_leaf = 5, dataset = None
         "max_depth": max_depth,
         "min_samples_leaf": min_samples_leaf,
         "training_accuracy": model.score(X_train, y_train),
+        "validation_accuracy": model.score(X_valid, y_valid),
         "macro_f1": f1_score(y_valid, predictions, average="macro"),
         "training_time_seconds": training_time
     }

@@ -5,9 +5,9 @@ from PIL import Image
 AI Declaration: Usage Level 0, the code was written from scratch. No debugging was needed.
 '''
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "Data" / "images" / "combined"
-OUTPUT_DIR = PROJECT_ROOT / "downscaled comparison"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "images" / "combined"
+OUTPUT_DIR = PROJECT_ROOT / "results" / "random_forest" / "downscaled_comparison"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 IMAGE_NAMES = ["39.jpg", "55_right.jpg", "1072_left.jpg"]

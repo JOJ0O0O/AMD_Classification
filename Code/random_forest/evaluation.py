@@ -29,7 +29,9 @@ if __name__ == "__main__":
 
 
     #setup CSV file before starting the loops
-    results_dir = Path(__file__).resolve().parent.parent / "results" / "forest"
+    results_dir = (
+        Path(__file__).resolve().parents[2] / "results" / "random_forest"
+    )
     results_dir.mkdir(parents=True, exist_ok=True)
 
     csv_path = results_dir / "forest_grid_results.csv"

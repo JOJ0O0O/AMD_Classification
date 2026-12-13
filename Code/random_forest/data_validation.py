@@ -9,8 +9,8 @@ from pathlib import Path
 from PIL import Image
 
 #step one: load the data
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "Data" / "images"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "images"
 
 IMAGE_SIZE = (256, 256)
 

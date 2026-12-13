@@ -1,70 +1,147 @@
-# AMD_Classification
-Project 3 Repository for the course FYS-STK3155/4155.
+# AMD Classification
 
-The code and report is created by:
+Course project for FYS-STK3155/4155. The project compares image-classification
+approaches for four fundus-image classes: AMD, cataract, diabetes, and normal.
 
-- Johannes Schäfers
-- Benedikt Schneider
-- Ferdinand Nilius
-- Benedikt Schneider
+The authors are Johannes Schäfers, Benedikt Schneider, and Ferdinand Nilius.
 
-## Project Description
+## Dataset
 
-Age related macular degeneration is a disease mostly affecting people over the age of 50 and leads to a gradual decrease in vision.
-The disease does not have a cure, but is however treatable and can progression can be slowed down significantly, if diagnosed early.
-The diagnosis is often times done through images of the inside of one's eye, as there are relatively clear visual indicators for the disease.
+The project uses the AMDNet23 fundus image dataset:
 
-We will attempt to use Machine Learning methods to tackle this task.
-For this we will compare three different methods:
+> Ali, Md Aiyub (2025). “AMDNet23: Fundus Image Dataset for Age-Related Macular
+> Degeneration Disease Detection”, Mendeley Data, V1.
+> [doi:10.17632/yj35kjgrv3.1](https://doi.org/10.17632/yj35kjgrv3.1)
 
-- Convolutional Neural Network
-- Logistic Regression
-- A tree based ensemble
+The dataset is also available on
+[Kaggle](https://www.kaggle.com/datasets/orvile/macular-degeneration-disease-dataset).
+The paper describing the dataset and approach is “AMDNet23: Hybrid CNN-LSTM deep
+learning approach with enhanced preprocessing for age-related macular
+degeneration (AMD) detection,” *Intelligent Systems with Applications*, 21
+(2024).
 
-## The Dataset
+The CNN and logistic-regression workflows read `images/combined/`. The
+Random Forest workflow rebuilds that folder from `images/train/` and
+`images/valid/`, excluding pixel-identical duplicates before splitting the
+data. Check the current combined folder for duplicate decoded images with:
 
-Our dataset can be found under the following link and is free to download:
-
-Ali, Md Aiyub (2025), “AMDNet23: Fundus Image Dataset for Age-Related Macular Degeneration Disease Detection”, Mendeley Data, V1, doi: 10.17632/yj35kjgrv3.1
-https://www.kaggle.com/datasets/orvile/macular-degeneration-disease-dataset/data
-
-This dataset was first compiled and analyzed in the following paper:
-Md. Aiyub Ali, Md. Shakhawat Hossain, Md. Kawsar Hossain, Subhadra Soumi Sikder, Sharun Akter Khushbu, Mirajul Islam,
-AMDNet23: Hybrid CNN-LSTM deep learning approach with enhanced preprocessing for age-related macular degeneration (AMD) detection,
-Intelligent Systems with Applications, Volume 21, 2024,
-
-## Structure of the repository
-
-TBD
-
-## Running the code
-
-All code used for our results is contained within this repository inside the folder "Code".
-To install the required packages, run:
-```bash
-pip install -r requirements.txt
-```
-
-To execute all code (from scratch) execute:
-
-**Windows:**
 ```powershell
-python code\main.py
+python code\check_duplicates.py
 ```
 
-**Linux / macOS:**
-```bash
-python3 code/main.py
+The workflows use a deterministic, stratified 80/20 training/validation split
+with seed 2026.
+
+## Repository layout
+
+```text
+AMD_Classification/
+├── README.md
+├── requirements.txt
+├── images/
+│   ├── combined/
+│   │   └── <class>/
+│   ├── train/
+│   └── valid/
+├── code/
+│   ├── CNN.py
+│   ├── best_model.py
+│   ├── check_duplicates.py
+│   ├── cross_val_config.py
+│   ├── evaluation.py
+│   ├── final_model.py
+│   ├── logistic_regression.py
+│   ├── main_wo_distortion.py
+│   └── random_forest/
+└── results/
+    ├── figures/
+    ├── Grad-CAM_images/
+    ├── random_forest/
+    ├── tex tables/
+    └── reports, metrics, CSVs, and model checkpoint
 ```
 
-To only regenerate the figures execute:
+### What the files do
 
-**Windows:**
+| File or directory | Purpose |
+|---|---|
+| `requirements.txt` | Lists the Python packages used by the project. |
+| `code/CNN.py` | Defines the PyTorch convolutional neural network architecture. |
+| `code/logistic_regression.py` | Defines the multinomial logistic-regression model. |
+| `code/main_wo_distortion.py` | Runs the configurable cross-validation grid search and held-out evaluation for the CNN or logistic regression. |
+| `code/best_model.py` | Selects the CNN training epoch with cross-validation, trains the final checkpoint, and reports validation metrics. |
+| `code/final_model.py` | Evaluates the saved CNN checkpoint and generates Grad-CAM visualizations and calibration results. |
+| `code/evaluation.py` | Provides shared metric, confusion-matrix, and plotting helpers; can regenerate the CNN training-history plot. |
+| `code/cross_val_config.py` | Sets the image size, number of folds, and model-search parameter grids. |
+| `code/check_duplicates.py` | Checks `images/combined/` for images with identical decoded pixel content. |
+| `code/random_forest/` | Contains the Random Forest and single-decision-tree workflows, plus data-validation and image-resizing utilities. |
+
+`images/combined/` is read directly by the CNN and logistic-regression
+workflows. The Random Forest data loader recreates it from `images/train/` and
+`images/valid/` to remove duplicate images before splitting. The `results/`
+folders contain generated reports, checkpoints, figures, and analysis outputs.
+
+## Setup
+
+Use Python 3.9 or newer and install the dependencies from the repository root:
+
 ```powershell
-python code\Figures.py
+python -m pip install -r requirements.txt
 ```
 
-**Linux / macOS:**
-```bash
-python3 code/figures.py
+## Run the workflows
+
+Run commands from the repository root. The grid-search workflow defaults to the
+CNN; pass `logreg` to run logistic regression instead:
+
+```powershell
+python code\main_wo_distortion.py           # CNN grid search
+python code\main_wo_distortion.py logreg     # Logistic-regression grid search
 ```
+
+These searches use stratified cross-validation on the training portion of the
+data and evaluate the selected estimator on the held-out validation split.
+They write text reports, confusion-matrix images, and LaTeX metric tables under
+`results/`.
+
+The selected-CNN workflow performs three-fold cross-validation to select an
+epoch, trains the final checkpoint, then evaluates it on the held-out split:
+
+```powershell
+python code\best_model.py
+```
+
+It saves `results/best_model_final.pt` and its report, cross-validation history,
+and per-image validation confidence data. To evaluate that checkpoint and
+generate Grad-CAM overlays and reliability diagrams:
+
+```powershell
+python code\final_model.py
+```
+
+Regenerate the training-history plot from the saved cross-validation CSV with:
+
+```powershell
+python code\evaluation.py
+```
+
+Run the Random Forest grid before its analysis scripts; it evaluates 245
+parameter combinations and may take a long time:
+
+```powershell
+python code\random_forest\evaluation.py
+python code\random_forest\fitting.py
+python code\random_forest\analysis.py
+```
+
+Run the separate single-decision-tree grid with:
+
+```powershell
+python code\random_forest\single_decision_tree.py
+```
+
+## Reported metrics
+
+The reports include accuracy, macro-averaged precision, recall and F1, per-class
+metrics, and confusion matrices. The CNN's saved final evaluation also reports
+calibration summaries and generates per-class reliability diagrams.

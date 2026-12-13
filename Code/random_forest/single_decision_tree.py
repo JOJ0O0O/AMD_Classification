@@ -40,8 +40,9 @@ def main():
 
     #results directory
     results_dir = (
-        Path(__file__).resolve().parent.parent
+        Path(__file__).resolve().parents[2]
         / "results"
+        / "random_forest"
         / "single_tree"
     )
 

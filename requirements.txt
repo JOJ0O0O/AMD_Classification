@@ -1,8 +1,12 @@
-Numpy
-torch
-torchvision
+numpy==2.0.2
+torch==2.8.0
+torchvision==0.23.0
 skorch
-scikit-learn
+scikit-learn==1.6.1
 tqdm
 uncertainties
-matplotlib
+matplotlib==3.9.4
+pandas==2.3.3
+Pillow==11.3.0
+joblib==1.5.3
+# Python 3.9 or newer is recommended

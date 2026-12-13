@@ -18,8 +18,8 @@ Used Model: ChatGPT G with high reasoning
 Last use: 29.11.26 23:36h
 '''
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_ROOT / "Data" / "images"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "images"
 
 #set the resolution
 IMAGE_SIZE = (128, 128)
