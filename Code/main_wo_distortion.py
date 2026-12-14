@@ -67,7 +67,7 @@ class IndexedImageDataset(torch.utils.data.Dataset):
     Date: 2026-11-22.
     Written by: AI assistant using Copilot SDK in VS Code.
     Add this reusable indexed dataset class to the AMD classification project for the cross validation.
-    This corresponds to Level 3 usage of AI, as I tested and validated this function myself
+    This corresponds to Level 3 usage of AI, as I tested and validated this class myself with later adjustments.
     """
     def __init__(self, indices, y=None, image_folder=None):
         self.images = None

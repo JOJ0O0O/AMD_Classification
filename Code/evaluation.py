@@ -353,7 +353,13 @@ def read_cross_validation_history(path: Path) -> CrossValidationHistory:
 
 
 def plot_history(history: CrossValidationHistory, output_path: Path) -> None:
-    """Plot mean CV training/test accuracy and loss with fold standard deviation."""
+    """Plot mean CV training/test accuracy and loss with fold standard deviation.
+    This function was written with the help of AI based on code by me, with later human modifications and verification.
+    This therefore corresponds to useage level 3
+    Date: 2026-12-09 -JS
+    Tool: ChatGPT 6.1 - Luna accessed through VSCode plugin
+    
+    """
     epochs = history.epochs
     train_accuracy = history.train_accuracy * 100
     test_accuracy = history.test_accuracy * 100

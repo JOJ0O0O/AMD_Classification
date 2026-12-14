@@ -38,6 +38,7 @@ def set_seed(value):
     Set the seed for all relevant random number generators to ensure reproducibility.
     This function was partly written by AI based on code by me.
     This therefore corresponds to useage level 2 
+    Tool: ChatGPT 6.1 - Luna accessed through VSCode plugin
     2026-12-09 -JS
     """
     random.seed(value)
@@ -51,6 +52,7 @@ def evaluate(model, data_loader, criterion):
     Evaluate the model on the given data loader using the specified loss criterion.
     This function was partly written by AI based on code by me.
     This therefore corresponds to useage level 2 
+    Tool: ChatGPT 6.1 - Luna accessed through VSCode plugin
     2026-12-09 -JS
     """
     total_loss = 0.0
@@ -75,6 +77,7 @@ def train_epoch(model, data_loader, criterion, optimizer):
     Single training epch for one model of the CV using the provided data loader, loss criterion, and optimizer.
     This function was partly written by AI based on code by me.
     This therefore corresponds to useage level 2
+    Tool: ChatGPT 6.1 - Luna accessed through VSCode plugin
     2026-12-09 -JS
     """
     model.train()
@@ -87,7 +90,7 @@ def train_epoch(model, data_loader, criterion, optimizer):
 
 def run_cross_validation(training_dataset, targets, progress):
     """
-    Set the seed for all relevant random number generators to ensure reproducibility.
+    Run the cross-validation procedure on the training dataset to determine the best number of epochs for training the CNN model.
     This function was written by AI based on code by me, with later human modifications and verification.
     This therefore corresponds to useage level 3
     2026-12-09 -JS
